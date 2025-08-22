@@ -10,22 +10,21 @@ var getKeys = require('lodash.keys');
 var forEach = require('lodash.foreach');
 var crypto = require('crypto');
 
-function _interopDefaultLegacy (e) { return e && typeof e === 'object' && 'default' in e ? e : { 'default': e }; }
+function _interopDefaultLegacy(e) {
+  return e && typeof e === 'object' && 'default' in e ? e : { default: e };
+}
 
-var got__default = /*#__PURE__*/_interopDefaultLegacy(got);
-var _isEmpty__default = /*#__PURE__*/_interopDefaultLegacy(_isEmpty);
-var isObject__default = /*#__PURE__*/_interopDefaultLegacy(isObject);
-var some__default = /*#__PURE__*/_interopDefaultLegacy(some);
-var alphabetizeObjectKeys__default = /*#__PURE__*/_interopDefaultLegacy(alphabetizeObjectKeys);
-var sortBy__default = /*#__PURE__*/_interopDefaultLegacy(sortBy);
-var getKeys__default = /*#__PURE__*/_interopDefaultLegacy(getKeys);
-var forEach__default = /*#__PURE__*/_interopDefaultLegacy(forEach);
-var crypto__default = /*#__PURE__*/_interopDefaultLegacy(crypto);
+var got__default = /*#__PURE__*/ _interopDefaultLegacy(got);
+var _isEmpty__default = /*#__PURE__*/ _interopDefaultLegacy(_isEmpty);
+var isObject__default = /*#__PURE__*/ _interopDefaultLegacy(isObject);
+var some__default = /*#__PURE__*/ _interopDefaultLegacy(some);
+var alphabetizeObjectKeys__default = /*#__PURE__*/ _interopDefaultLegacy(alphabetizeObjectKeys);
+var sortBy__default = /*#__PURE__*/ _interopDefaultLegacy(sortBy);
+var getKeys__default = /*#__PURE__*/ _interopDefaultLegacy(getKeys);
+var forEach__default = /*#__PURE__*/ _interopDefaultLegacy(forEach);
+var crypto__default = /*#__PURE__*/ _interopDefaultLegacy(crypto);
 
 var checkout = {
-  /**
-   * Initialize Transaction
-   */
   initializeTransaction: {
     method: 'post',
     path: `cashier/initialize`,
@@ -51,20 +50,12 @@ var checkout = {
       payTypes: ['BalancePayment', 'BonusPayment', 'OWealth'],
     },
   },
-
-  /**
-   * Cashier Status
-   */
   cashierStatus: {
     method: 'post',
     path: `cashier/status`,
     authorization: 'PUBLIC_KEY',
     body: { orderNo$: String, reference$: String },
   },
-
-  /**
-   * Close Transaction
-   */
   closeStatus: {
     method: 'post',
     path: `cashier/close`,
@@ -74,39 +65,24 @@ var checkout = {
 };
 
 var inquiry = {
-  /**
-   * Query Balance
-   */
   queryBalance: {
     method: 'post',
     path: `balances`,
     authorization: 'PUBLIC_KEY',
     body: null,
   },
-
-  /**
-   * Validate OPay User
-   */
   validateUser: {
     method: 'post',
     path: `info/user`,
     authorization: 'PUBLIC_KEY',
     body: { phoneNumber$: String },
   },
-
-  /**
-   * Validate OPay Merchant
-   */
   validateMerchant: {
     method: 'post',
     path: `info/merchant`,
     authorization: 'PUBLIC_KEY',
     body: { email$: String },
   },
-
-  /**
-   * Validate Bank Account Number
-   */
   validateBankAccount: {
     method: 'post',
     path: `verification/accountNumber/resolve`,
@@ -117,9 +93,6 @@ var inquiry = {
 };
 
 var transfers = {
-  /**
-   * Transfer to User Wallet
-   */
   transferToUserWallet: {
     method: 'post',
     path: `transfer/toWallet`,
@@ -137,10 +110,6 @@ var transfers = {
     },
     default_body: { country: 'NG', currency: 'NGN' },
   },
-
-  /**
-   * Transfer to Merchant Wallet
-   */
   transferToMerchantWallet: {
     method: 'post',
     path: `transfer/toWallet`,
@@ -158,20 +127,12 @@ var transfers = {
     },
     default_body: { country: 'NG', currency: 'NGN' },
   },
-
-  /**
-   * Wallet Trasfer Status
-   */
   walletTransferStatus: {
     method: 'post',
     path: `transfer/status/toWallet`,
     authorization: 'SIGNATURE',
     body: { orderNo$: String, reference$: String },
   },
-
-  /**
-   * Get list of banks
-   */
   getBanks: {
     method: 'post',
     path: `banks`,
@@ -179,21 +140,12 @@ var transfers = {
     body: { countryCode: String },
     default_body: { countryCode: 'NG' },
   },
-
-  /**
-   * Get list of countries
-   */
-
   getCountries: {
     method: 'post',
     path: `countries`,
     authorization: 'PUBLIC_KEY',
     body: null,
   },
-
-  /**
-   * Transfer to Bank
-   */
   transferToBank: {
     method: 'post',
     path: `transfer/toBank`,
@@ -211,10 +163,6 @@ var transfers = {
     },
     default_body: { country: 'NG', currency: 'NGN' },
   },
-
-  /**
-   * Bank Transfer status
-   */
   bankTransferStatus: {
     method: 'post',
     path: `transfer/status/toBank`,
@@ -224,9 +172,7 @@ var transfers = {
 };
 
 const sortObjectAlphabetically = (map) => {
-  const keys = sortBy__default['default'](getKeys__default['default'](map), (a) => {
-    return a;
-  });
+  const keys = sortBy__default['default'](getKeys__default['default'](map), (a) => a);
   const newmap = {};
   forEach__default['default'](keys, (k) => {
     newmap[k] = map[k];
@@ -234,22 +180,34 @@ const sortObjectAlphabetically = (map) => {
   return newmap;
 };
 
-const pluckDeep = (obj, key) => key.split('.').reduce((accum, item) => accum[item], obj);
+// ✅ Fix: safe pluckDeep
+const pluckDeep = (obj, key) =>
+  key.split('.').reduce((accum, item) => (accum ? accum[item] : undefined), obj);
 
+// ✅ Fix: safe setDeep
 const setDeep = (obj, key, value) => {
-  var i;
   key = key.split('.');
-  for (i = 0; i < key.length - 1; i++) obj = obj[key[i]];
-  obj[key[i]] = value;
+  for (let i = 0; i < key.length - 1; i++) {
+    if (typeof obj[key[i]] !== 'object' || obj[key[i]] === null) {
+      obj[key[i]] = {};
+    }
+    obj = obj[key[i]];
+  }
+  obj[key[key.length - 1]] = value;
 };
 
+// ✅ Fix: safer stringify
 const generatePrivateKey = (key, data) => {
-  return crypto__default['default'].createHmac('sha512', key).update(JSON.stringify(data)).digest('hex');
+  let payload;
+  try {
+    payload = JSON.stringify(data);
+  } catch {
+    payload = String(data);
+  }
+  return crypto__default['default'].createHmac('sha512', key).update(payload).digest('hex');
 };
 
-const isLiteralFalsey = (variable) => {
-  return variable === '' || variable === false || variable === 0;
-};
+const isLiteralFalsey = (variable) => variable === '' || variable === false || variable === 0;
 
 const checkTypeName = (target, type) => {
   let typeName = '';
@@ -263,44 +221,33 @@ const checkTypeName = (target, type) => {
 
 const isTypeOf = (value, type) => {
   let result = false;
-
   type = type || [];
-
   if (typeof type === 'object') {
     if (typeof type.length !== 'number') {
       return result;
     }
-
     let bitPiece = 0;
     type = [].slice.call(type);
-
     type.forEach((_type) => {
       if (typeof _type === 'function') {
         _type = (_type.name || _type.displayName).toLowerCase();
       }
       bitPiece |= 1 * checkTypeName(value, _type);
     });
-
     result = !!bitPiece;
   } else {
     if (typeof type === 'function') {
       type = (type.name || type.displayName).toLowerCase();
     }
-
     result = checkTypeName(value, type);
   }
-
   return result;
 };
 
-const isNullOrUndefined = (value) => {
-  return isTypeOf(value, ['undefined', 'null']);
-};
+const isNullOrUndefined = (value) => isTypeOf(value, ['undefined', 'null']);
 
 const getClientBody = (config, inputs) => {
   let body = {};
-  let inputValues = {};
-
   for (var input in config.body) {
     if (config.body.hasOwnProperty(input)) {
       let key = input.replace('$', '');
@@ -308,7 +255,8 @@ const getClientBody = (config, inputs) => {
       let type = config.body[input];
       let required = false;
 
-      if (input.indexOf('$') + 1 === input.length) {
+      // ✅ Fix: proper required check
+      if (input.endsWith('$')) {
         required = true;
       }
 
@@ -317,14 +265,14 @@ const getClientBody = (config, inputs) => {
       } else {
         setDeep(body, key, isTypeOf(value, type) ? value : null);
         if (body[key] === null) {
-          throw new Error(`Key: "${key}" is not of type ${type.name || type}; please provided as needed`);
+          throw new Error(
+            `Key: "${key}" is not of type ${type.name || type}; please provided as needed`
+          );
         }
       }
     }
   }
-
-  inputValues = JSON.stringify(body);
-  return inputValues;
+  return JSON.stringify(body);
 };
 
 var utils = {
@@ -339,9 +287,7 @@ const endpoints = Object.assign({}, checkout, inquiry, transfers);
 
 const isEmpty = (value, defined) => {
   if (defined && isObject__default['default'](value)) {
-    return !some__default['default'](value, function (value, key) {
-      return value !== undefined;
-    });
+    return !some__default['default'](value, (value) => value !== undefined);
   }
   return _isEmpty__default['default'](value);
 };
@@ -376,7 +322,10 @@ const createApiFunction = (config) => {
     }
 
     if (config.authorization === 'SIGNATURE') {
-      customConfig.headers.Authorization = `Bearer ${generatePrivateKey$1(this.privateKey, JSON.parse(payload))}`;
+      customConfig.headers.Authorization = `Bearer ${generatePrivateKey$1(
+        this.privateKey,
+        JSON.parse(payload)
+      )}`;
     }
 
     customConfig.body = payload;
@@ -384,12 +333,14 @@ const createApiFunction = (config) => {
   };
 };
 
+// ✅ Fix: proper Error inheritance
 function OPayError(message) {
   this.name = 'OPayError';
   this.message = message || '';
+  Error.captureStackTrace?.(this, OPayError);
 }
-
-OPayError.prototype = Error.prototype;
+OPayError.prototype = Object.create(Error.prototype);
+OPayError.prototype.constructor = OPayError;
 
 class OPay {
   constructor(publicKey, privateKey, merchantID, appEnv = 'development') {
@@ -424,7 +375,8 @@ class OPay {
         ],
         afterResponse: [
           (response) => {
-            if (response.body.code !== '00000') {
+            // ✅ Fix: guard response.body
+            if (response.body && response.body.code && response.body.code !== '00000') {
               let message = `${response.body.code}: ${response.body.message}`;
               throw new OPayError(message);
             }
@@ -450,9 +402,7 @@ for (let endpoint in endpoints) {
 }
 
 var OPay_1 = OPay;
-
 OPay_1.prototype.version = '1.0.2';
-
 var opayNodejsSdk = OPay_1;
 
 module.exports = opayNodejsSdk;
