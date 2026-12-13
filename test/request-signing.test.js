@@ -80,3 +80,35 @@ test('generates HMAC-SHA512 over canonical JSON bytes', () => {
     .digest('hex');
   assert.equal(generatePrivateKey(key, data), expected);
 });
+
+const OPay = require('../src/OPay');
+
+test('builds transfer request with canonical JSON and matching HMAC header', async () => {
+  const secret = 'local-test-secret';
+  const client = new OPay('public-test-key', secret, 'merchant-test-id', 'production');
+  let captured;
+  client.httpClient = {
+    post: (path, options) => {
+      captured = { path, options };
+      return Promise.resolve({ body: { code: '00000' } });
+    },
+  };
+
+  await client.transferToUserWallet(validTransfer());
+
+  assert.equal(captured.path, 'transfer/toWallet');
+  const parsedBody = JSON.parse(captured.options.body);
+  assert.equal(parsedBody.amount, '3000000');
+  assert.equal(parsedBody.receiver.phoneNumber, '+2348000000000');
+
+  const expectedSignature = crypto.createHmac('sha512', secret)
+    .update(captured.options.body, 'utf8')
+    .digest('hex');
+  assert.equal(captured.options.headers.Authorization, 'Bearer ' + expectedSignature);
+});
+
+test('refuses signature-authenticated requests without a private key', () => {
+  const client = new OPay('public-test-key', '', 'merchant-test-id', 'production');
+  client.httpClient = { post: () => { throw new Error('HTTP must not be called'); } };
+  assert.throws(() => client.transferToUserWallet(validTransfer()), /private key is required/);
+});
