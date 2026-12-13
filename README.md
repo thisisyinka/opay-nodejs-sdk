@@ -37,6 +37,31 @@ const opay = new OPay(
 
 Use `development` or `sandbox` for test credentials and `production` or `live` only with production credentials. Confirm the currently supported sandbox hostname and HTTPS requirements with OPay before use.
 
+## Prepare a wallet transfer without sending it
+
+Use `prepareWalletTransfer` to validate and sign an NGN wallet-transfer request for inspection. This method does not call OPay, does not use the HTTP client, and cannot initiate a transfer.
+
+```js
+const prepared = opay.prepareWalletTransfer({
+  amount: '3000000', // example only; confirm the amount unit with OPay
+  reason: 'Approved payment',
+  reference: 'YOUR-UNIQUE-REFERENCE',
+  receiver: {
+    name: 'Recipient name',
+    phoneNumber: '+2348012345678',
+    type: 'USER'
+  }
+});
+
+console.log(prepared.status); // PREPARED_NOT_SENT
+console.log(prepared.url);
+console.log(prepared.preview); // recipient phone and authorization are redacted
+// prepared.body and prepared.headers contain the exact signed request data.
+// Treat them as sensitive; do not log or share them.
+```
+
+The returned object contains the canonical JSON body and HMAC-SHA512 authorization header for review. It is a prepared request only: this method never submits it. The helper accepts a positive integer amount string and supports NG / NGN only. Confirm OPay's amount unit and the recipient details in your merchant documentation before any separately authorized transfer.
+
 ## Wallet transfer
 
 **Important:** The OPay Go SDK describes transfer amounts as being in the smallest currency unit (kobo for NGN). On that convention, NGN 30,000 is `3000000`, not `30000`. Confirm the unit for your merchant's enabled API product with OPay before sending.
