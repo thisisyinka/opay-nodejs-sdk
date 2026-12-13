@@ -1,92 +1,85 @@
-# OPay NodeJS SDK
+# OPay Node.js SDK
 
-This NodeJS SDK makes it easy to integrate your applications & interact with the [OPay](https://opayweb.com) APIs.
+Node.js client for OPay API v3 endpoints. This repository is a community-maintained SDK; verify endpoint availability, credentials, limits, amount units and request requirements with OPay before production use.
 
-## Introduction
+## Credentials and environment
 
-To view OPay's API documentation, please [click here](https://documentation.opayweb.com).
+Obtain API credentials from your OPay merchant account. Keep the public key, private/secret key and merchant ID in environment variables or a secret manager. Never commit credentials or print signatures and secrets in logs.
 
-Please note that you will need your public key, private/secret key and your merchantId. Please visit OPay's API documentation for more information on how to get this.
+Install dependencies:
 
-## OPay Services exposed
+```bash
+npm install opay-node
+```
 
-#### Checkout (Collect payment):
+The package is named `opay-node`.
 
-- Initializing a Transaction
-- Checking status of a Transaction
-- Closing a transaction
-
-#### Transfers (Send money):
-
-- Transfer to User Wallet
-- Transfer to Merchant Wallet
-- Transfer to Bank
-- Wallet Transfer Status
-- Get list of Banks
-- Get list of Countries
-- Bank Transfer Status
-
-#### Inquiry (Check balance, Validate User/Merchant & Bank Account Number)
-
-- Validate OPay User
-- Validate OPay Merchant
-- Query Balance
-- Validate Bank Account Number
-
-## Getting Started
-
-### Installing SDK
-
-`npm install opay`
-
-### Setup & Usage
-
-```javascript
+```js
 const OPay = require('opay-node');
 
-const public_key = "OPAYPUB16057006237420.047574601637614955";
-const secret_key = "";
-const environment = process.env.NODE_ENV;
-const merchantId = "256620111818015";
-
-const opay = new OPay(public_key,"", merchantId, environment);
-
-//Initialize transaction
-const initializeTransaction = () => {
-	try {
-		const { body } = await opay.initializeTransaction({
-			reference: "test_20191123132233",
-		    mchShortName: "Jerry's shop",
-		    productName: "Apple AirPods Pro",
-		    productDesc: "The best wireless earphone in history",
-		    userPhone: "+2349876543210",
-		    userRequestIp: "123.123.123.123",
-		    amount: "100",
-		    callbackUrl: "https://you.domain.com/callbackUrl",
-		    returnUrl: "https://you.domain.com/returnUrl",
-		    expireAt: "10"
-		});
-	// do something with body
-	}catch(e){
-		// do something with error
-	}
+const required = ['OPAY_PUBLIC_KEY', 'OPAY_PRIVATE_KEY', 'OPAY_MERCHANT_ID'];
+for (const name of required) {
+  if (!process.env[name]) throw new Error(`Missing environment variable: ${name}`);
 }
 
-// List of banks
-const bankList = () => {
-	try{
-		const { body } = await opay.getBanks();
-		// do something with body
-	} catch(e) {
-		// do something with error
-	}
+const environment = process.env.OPAY_ENV || 'development';
+if (!['development', 'sandbox', 'production', 'live'].includes(environment)) {
+  throw new Error('OPAY_ENV must be development, sandbox, production or live');
+}
+
+const opay = new OPay(
+  process.env.OPAY_PUBLIC_KEY,
+  process.env.OPAY_PRIVATE_KEY,
+  process.env.OPAY_MERCHANT_ID,
+  environment
+);
+```
+
+Use `development` or `sandbox` for test credentials and `production` or `live` only with production credentials. Confirm the currently supported sandbox hostname and HTTPS requirements with OPay before use.
+
+## Wallet transfer
+
+**Important:** The OPay Go SDK describes transfer amounts as being in the smallest currency unit (kobo for NGN). On that convention, NGN 30,000 is `3000000`, not `30000`. Confirm the unit for your merchant's enabled API product with OPay before sending.
+
+```js
+async function transferToWallet() {
+  const result = await opay.transferToUserWallet({
+    amount: '3000000', // NGN 30,000 expressed in kobo; verify with OPay
+    country: 'NG',
+    currency: 'NGN',
+    reason: 'Food and grocery',
+    reference: `ORDER-${Date.now()}`, // persist this reference for reconciliation
+    receiver: {
+      name: 'Recipient name',
+      phoneNumber: '+2348000000000',
+      type: 'USER'
+    }
+  });
+
+  return result.body;
 }
 ```
 
-# Contributions
+A successful HTTP response is not sufficient proof of settlement. Store the merchant reference and use `walletTransferStatus` with the API-required status fields to reconcile the final transaction state. Do not blindly retry a timed-out transfer: first query its status to avoid duplicate payments.
 
-This project is open-sourced, thus we encourage other developers to contribute and help improve it. To get started please:
+## Tests
 
-1. Fork this repo
-2. Create your feature branch (`git checkout -b your-feature-branch`)
-3. Off you go!
+```bash
+npm test
+```
+
+Tests run locally and do not contact OPay or initiate transfers.
+
+## Security notes
+
+- Do not commit API keys, merchant secrets, recipient data or production transaction logs.
+- Use HTTPS for API requests.
+- Keep production credentials separate from sandbox credentials.
+- Validate recipient details and amount units before creating a transfer.
+- Use a unique, persisted reference for each business transaction.
+- Treat timeouts and ambiguous responses as unknown until the status endpoint confirms the outcome.
+- Review OPay's current API documentation and obtain approval for production transfers.
+
+## Project status
+
+This is an independent community SDK, not an official OPay-maintained Node.js package. API compatibility must be confirmed against the merchant's current OPay integration documentation.
