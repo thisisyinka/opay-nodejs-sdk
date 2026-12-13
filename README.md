@@ -6,13 +6,20 @@ Node.js client for OPay API v3 endpoints. This repository is a community-maintai
 
 Obtain API credentials from your OPay merchant account. Keep the public key, private/secret key and merchant ID in environment variables or a secret manager. Never commit credentials or print signatures and secrets in logs.
 
-Install dependencies:
+### Test this repository's fixes
+
+The changes in this branch are not yet published to npm. To test this exact code, clone the repository and install its dependencies:
 
 ```bash
-npm install opay-node
+git clone https://github.com/gafargh100-sudo/opay-nodejs-sdk.git
+cd opay-nodejs-sdk
+git checkout fix/transfer-signing-validation
+npm install
+npm test
+npm run build
 ```
 
-The package is named `opay-node`.
+Do not use `npm install opay-node` to test these changes until a new version is published; that command installs the separately published npm package, not this branch.
 
 ```js
 const OPay = require('opay-node');
