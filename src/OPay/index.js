@@ -9,6 +9,7 @@ const inquiry = require('../apis/inquiry');
 const transfers = require('../apis/transfers');
 
 const { generatePrivateKey, getClientBody } = require('../lib/utils');
+const prepareWalletTransferRequest = require('../lib/prepare-wallet-transfer');
 
 const endpoints = Object.assign({}, checkout, inquiry, transfers);
 
@@ -74,6 +75,8 @@ class OPay {
     }
 
     this.privateKey = privateKey;
+    this.merchantID = merchantID;
+    this.appEnv = String(appEnv).toLowerCase();
     this.base_url = {
       sandbox: 'https://sandbox-cashierapi.opayweb.com/api/v3/',
       production: 'https://cashierapi.opayweb.com/api/v3/',
@@ -113,6 +116,16 @@ class OPay {
     };
 
     this.httpClient = got.extend(this.httpClientOptions);
+  }
+
+  /** Prepare and sign a wallet-transfer request without sending it. */
+  prepareWalletTransfer(params) {
+    return prepareWalletTransferRequest({
+      privateKey: this.privateKey,
+      merchantID: this.merchantID,
+      baseUrl: this.httpClientOptions.prefixUrl,
+      params,
+    });
   }
 
   mergeClientOptions(options) {
