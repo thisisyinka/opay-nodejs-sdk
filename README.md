@@ -50,7 +50,7 @@ Use `prepareWalletTransfer` to validate and sign an NGN wallet-transfer request 
 
 ```js
 const prepared = opay.prepareWalletTransfer({
-  amount: '3000000', // example only; confirm the amount unit with OPay
+  amount: '100', // illustrative integer only; NOT an NGN value recommendation
   reason: 'Approved payment',
   reference: 'YOUR-UNIQUE-REFERENCE',
   receiver: {
@@ -67,20 +67,20 @@ console.log(prepared.preview); // recipient phone and authorization are redacted
 // Treat them as sensitive; do not log or share them.
 ```
 
-The returned object contains the canonical JSON body and HMAC-SHA512 authorization header for review. It is a prepared request only: this method never submits it. The helper accepts a positive integer amount string and supports NG / NGN only. Confirm OPay's amount unit and the recipient details in your merchant documentation before any separately authorized transfer.
+The returned object contains the canonical JSON body and HMAC-SHA512 authorization header for review. It is a prepared request only: this method never submits it. The helper accepts a positive integer amount string and supports NG / NGN only. The OPay-maintained PHP SDK's public wallet-transfer example passes an integer amount of `100` and serializes it as a string, but that example does not establish the amount unit or the NGN value. Confirm the amount unit and any limits in your own merchant integration specification before sending.
 
 ## Wallet transfer
 
-**Important:** The OPay Go SDK describes transfer amounts as being in the smallest currency unit (kobo for NGN). On that convention, NGN 30,000 is `3000000`, not `30000`. Confirm the unit for your merchant's enabled API product with OPay before sending.
+The wallet-transfer payload follows the OPay-maintained PHP SDK example: amount, currency, country, reason, reference, and a receiver object containing name, phone number and type (`USER` or `MERCHANT`). The PHP SDK example does not establish the amount unit, so do not assume that `100` means ₦100 or 100 kobo.
 
 ```js
 async function transferToWallet() {
   const result = await opay.transferToUserWallet({
-    amount: '3000000', // NGN 30,000 expressed in kobo; verify with OPay
+    amount: '100', // illustrative only; confirm the unit with OPay
     country: 'NG',
     currency: 'NGN',
-    reason: 'Food and grocery',
-    reference: `ORDER-${Date.now()}`, // persist this reference for reconciliation
+    reason: 'Approved payment',
+    reference: 'YOUR-UNIQUE-REFERENCE', // persist this reference for reconciliation
     receiver: {
       name: 'Recipient name',
       phoneNumber: '+2348000000000',
