@@ -224,163 +224,127 @@ var transfers = {
 };
 
 const sortObjectAlphabetically = (map) => {
-  const keys = sortBy__default['default'](getKeys__default['default'](map), (a) => {
-    return a;
-  });
+  const keys = sortBy__default["default"](getKeys__default["default"](map), (a) => a);
   const newmap = {};
-  forEach__default['default'](keys, (k) => {
-    newmap[k] = map[k];
+  forEach__default["default"](keys, (key) => {
+    const value = map[key];
+    newmap[key] = value && typeof value === 'object' && !Array.isArray(value)
+      ? sortObjectAlphabetically(value)
+      : value;
   });
   return newmap;
 };
 
-const pluckDeep = (obj, key) => key.split('.').reduce((accum, item) => accum[item], obj);
+const pluckDeep = (obj, key) =>
+  key.split('.').reduce((value, item) => value == null ? undefined : value[item], obj);
 
 const setDeep = (obj, key, value) => {
-  var i;
-  key = key.split('.');
-  for (i = 0; i < key.length - 1; i++) obj = obj[key[i]];
-  obj[key[i]] = value;
+  const parts = key.split('.');
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!obj[parts[i]] || typeof obj[parts[i]] !== 'object') obj[parts[i]] = {};
+    obj = obj[parts[i]];
+  }
+  obj[parts[parts.length - 1]] = value;
 };
 
-const generatePrivateKey = (key, data) => {
-  return crypto__default['default'].createHmac('sha512', key).update(JSON.stringify(data)).digest('hex');
-};
-
-const isLiteralFalsey = (variable) => {
-  return variable === '' || variable === false || variable === 0;
-};
+const generatePrivateKey$1 = (key, data) =>
+  crypto__default["default"].createHmac('sha512', key).update(JSON.stringify(data), 'utf8').digest('hex');
 
 const checkTypeName = (target, type) => {
-  let typeName = '';
-  if (isLiteralFalsey(target)) {
-    typeName = typeof target;
-  } else {
-    typeName = '' + (target && target.constructor.name);
-  }
-  return !!(typeName.toLowerCase().indexOf(type) + 1);
+  if (target === null) return type === 'null';
+  if (target === undefined) return type === 'undefined';
+  const typeName = (target && target.constructor && target.constructor.name || typeof target).toLowerCase();
+  return typeName === String(type).toLowerCase();
 };
 
 const isTypeOf = (value, type) => {
-  let result = false;
-
-  type = type || [];
-
-  if (typeof type === 'object') {
-    if (typeof type.length !== 'number') {
-      return result;
-    }
-
-    let bitPiece = 0;
-    type = [].slice.call(type);
-
-    type.forEach((_type) => {
-      if (typeof _type === 'function') {
-        _type = (_type.name || _type.displayName).toLowerCase();
-      }
-      bitPiece |= 1 * checkTypeName(value, _type);
-    });
-
-    result = !!bitPiece;
-  } else {
-    if (typeof type === 'function') {
-      type = (type.name || type.displayName).toLowerCase();
-    }
-
-    result = checkTypeName(value, type);
-  }
-
-  return result;
+  const types = Array.isArray(type) ? type : [type];
+  return types.some((candidate) => {
+    if (typeof candidate === 'function') candidate = candidate.name;
+    return checkTypeName(value, candidate);
+  });
 };
 
-const isNullOrUndefined = (value) => {
-  return isTypeOf(value, ['undefined', 'null']);
-};
+const isNullOrUndefined = (value) => value === null || value === undefined;
 
-const getClientBody = (config, inputs) => {
-  let body = {};
-  let inputValues = {};
+const getClientBody$1 = (config, inputs) => {
+  const body = {};
 
-  for (var input in config.body) {
-    if (config.body.hasOwnProperty(input)) {
-      let key = input.replace('$', '');
-      let value = pluckDeep(inputs, key);
-      let type = config.body[input];
-      let required = false;
+  for (const input of Object.keys(config.body || {})) {
+    const key = input.endsWith('$') ? input.slice(0, -1) : input;
+    const required = input.endsWith('$');
+    const value = pluckDeep(inputs, key);
+    const type = config.body[input];
 
-      if (input.indexOf('$') + 1 === input.length) {
-        required = true;
-      }
-
-      if ((isNullOrUndefined(value) || value === '') && required) {
+    if (isNullOrUndefined(value) || value === '') {
+      if (required) {
         throw new Error(`Param: ${key} is required but not provided; please provide as needed`);
-      } else {
-        setDeep(body, key, isTypeOf(value, type) ? value : null);
-        if (body[key] === null) {
-          throw new Error(`Key: "${key}" is not of type ${type.name || type}; please provided as needed`);
-        }
       }
+      continue;
     }
+
+    if (!isTypeOf(value, type)) {
+      throw new TypeError(`Key: "${key}" has an invalid type; expected ${type.name || type}`);
+    }
+
+    setDeep(body, key, value);
   }
 
-  inputValues = JSON.stringify(body);
-  return inputValues;
+  return JSON.stringify(sortObjectAlphabetically(body));
 };
 
 var utils = {
-  generatePrivateKey,
-  getClientBody,
+  generatePrivateKey: generatePrivateKey$1,
+  getClientBody: getClientBody$1,
   sortObjectAlphabetically,
 };
 
-const { generatePrivateKey: generatePrivateKey$1, getClientBody: getClientBody$1 } = utils;
+const { generatePrivateKey, getClientBody } = utils;
 
 const endpoints = Object.assign({}, checkout, inquiry, transfers);
 
 const isEmpty = (value, defined) => {
-  if (defined && isObject__default['default'](value)) {
-    return !some__default['default'](value, function (value, key) {
-      return value !== undefined;
-    });
+  if (defined && isObject__default["default"](value)) {
+    return !some__default["default"](value, (item) => item !== undefined);
   }
-  return _isEmpty__default['default'](value);
+  return _isEmpty__default["default"](value);
 };
 
 const createApiFunction = (config) => {
-  let customConfig = { headers: {} };
   return function (params = {}) {
-    let payload = false;
-    let inputs = {};
+    if (!params || typeof params !== 'object' || Array.isArray(params)) {
+      throw new TypeError('Argument: params must be an object');
+    }
+
+    let payloadObject = {};
 
     if (config.body !== null) {
-      if (config.default_body) {
-        inputs = Object.assign({}, config.default_body, params);
-      } else {
-        inputs = Object.assign({}, params);
+      const inputs = Object.assign({}, config.default_body || {}, params);
+      if (isEmpty(inputs, true)) {
+        throw new TypeError('Argument: params must not be empty');
       }
 
-      if (!(params instanceof Object)) {
-        throw new TypeError('Argument: [ params(s) ] Should Be An Object Literal');
-      }
-
-      if (!isEmpty(inputs, true)) {
-        const body = getClientBody$1(config, alphabetizeObjectKeys__default['default'](inputs));
-        payload = alphabetizeObjectKeys__default['default'](body);
-      } else {
-        throw new TypeError('Argument: [ params(s) ] Not Meant To Be Empty!');
-      }
+      // getClientBody returns JSON text; parse it before sorting so both the
+      // transmitted JSON and HMAC input use the same canonical object.
+      const body = getClientBody(config, alphabetizeObjectKeys__default["default"](inputs));
+      payloadObject = alphabetizeObjectKeys__default["default"](JSON.parse(body));
     }
 
-    if (payload === false) {
-      payload = '{}';
-    }
+    const payload = JSON.stringify(payloadObject);
+    const requestConfig = {
+      headers: {},
+      body: payload,
+    };
 
     if (config.authorization === 'SIGNATURE') {
-      customConfig.headers.Authorization = `Bearer ${generatePrivateKey$1(this.privateKey, JSON.parse(payload))}`;
+      if (typeof this.privateKey !== 'string' || this.privateKey.length === 0) {
+        throw new Error('A non-empty OPay private key is required for signature-authenticated requests');
+      }
+      requestConfig.headers.Authorization =
+        `Bearer ${generatePrivateKey(this.privateKey, payloadObject)}`;
     }
 
-    customConfig.body = payload;
-    return this.httpClient[config.method](config.path, customConfig);
+    return this.httpClient[config.method](config.path, requestConfig);
   };
 };
 
@@ -388,21 +352,27 @@ function OPayError(message) {
   this.name = 'OPayError';
   this.message = message || '';
 }
-
 OPayError.prototype = Error.prototype;
 
 class OPay {
   constructor(publicKey, privateKey, merchantID, appEnv = 'development') {
-    const environment = /^(?:development|local|dev)$/;
-    this.privateKey = privateKey;
+    const environment = /^(?:development|local|dev)$/i;
+    if (!publicKey || !merchantID) {
+      throw new TypeError('OPay public key and merchant ID are required');
+    }
+    if (!['development', 'local', 'dev', 'sandbox', 'production', 'live'].includes(String(appEnv).toLowerCase())) {
+      throw new TypeError('Unknown OPay environment. Use development/sandbox or production/live explicitly.');
+    }
 
+    this.privateKey = privateKey;
     this.base_url = {
-      sandbox: 'http://sandbox-cashierapi.opayweb.com/api/v3/',
+      sandbox: 'https://sandbox-cashierapi.opayweb.com/api/v3/',
       production: 'https://cashierapi.opayweb.com/api/v3/',
     };
 
+    const isSandbox = environment.test(appEnv) || String(appEnv).toLowerCase() === 'sandbox';
     this.httpClientOptions = {
-      prefixUrl: environment.test(appEnv) ? this.base_url.sandbox : this.base_url.production,
+      prefixUrl: isSandbox ? this.base_url.sandbox : this.base_url.production,
       headers: {
         'Cache-Control': 'no-cache',
         'Content-Type': 'application/json',
@@ -410,23 +380,21 @@ class OPay {
         Authorization: `Bearer ${publicKey}`,
         MerchantID: merchantID,
       },
-      mutableDefaults: true,
       hooks: {
         onError: [
           (error) => {
-            const { response } = error;
-            if (response && response.body) {
+            const responseBody = error.response && error.response.body;
+            if (responseBody) {
               error.name = 'OPayError';
-              error.message = `${response.body.code}: ${response.body.message} (${error.statusCode})`;
+              error.message = `${responseBody.code}: ${responseBody.message} (${error.response.statusCode})`;
             }
             return error;
           },
         ],
         afterResponse: [
           (response) => {
-            if (response.body.code !== '00000') {
-              let message = `${response.body.code}: ${response.body.message}`;
-              throw new OPayError(message);
+            if (response.body && response.body.code !== '00000') {
+              throw new OPayError(`${response.body.code}: ${response.body.message}`);
             }
             return response;
           },
@@ -435,7 +403,7 @@ class OPay {
       responseType: 'json',
     };
 
-    this.httpClient = got__default['default'].extend(this.httpClientOptions);
+    this.httpClient = got__default["default"].extend(this.httpClientOptions);
   }
 
   mergeClientOptions(options) {
@@ -443,15 +411,13 @@ class OPay {
   }
 }
 
-for (let endpoint in endpoints) {
-  if (endpoints.hasOwnProperty(endpoint)) {
-    OPay.prototype[endpoint] = createApiFunction(endpoints[endpoint]);
-  }
+for (const endpoint of Object.keys(endpoints)) {
+  OPay.prototype[endpoint] = createApiFunction(endpoints[endpoint]);
 }
 
 var OPay_1 = OPay;
 
-OPay_1.prototype.version = '1.0.2';
+OPay_1.prototype.version = '1.0.4';
 
 var opayNodejsSdk = OPay_1;
 
