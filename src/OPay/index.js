@@ -1,4 +1,3 @@
-'use strict';
 const got = require('got');
 const _isEmpty = require('lodash.isempty');
 const isObject = require('lodash.isobject');
@@ -10,53 +9,52 @@ const inquiry = require('../apis/inquiry');
 const transfers = require('../apis/transfers');
 
 const { generatePrivateKey, getClientBody } = require('../lib/utils');
+const prepareWalletTransferRequest = require('../lib/prepare-wallet-transfer');
 
 const endpoints = Object.assign({}, checkout, inquiry, transfers);
 
 const isEmpty = (value, defined) => {
   if (defined && isObject(value)) {
-    return !some(value, function (value, key) {
-      return value !== undefined;
-    });
+    return !some(value, (item) => item !== undefined);
   }
   return _isEmpty(value);
 };
 
 const createApiFunction = (config) => {
-  let customConfig = { headers: {} };
   return function (params = {}) {
-    let payload = false;
-    let inputs = {};
+    if (!params || typeof params !== 'object' || Array.isArray(params)) {
+      throw new TypeError('Argument: params must be an object');
+    }
+
+    let payloadObject = {};
 
     if (config.body !== null) {
-      if (config.default_body) {
-        inputs = Object.assign({}, config.default_body, params);
-      } else {
-        inputs = Object.assign({}, params);
+      const inputs = Object.assign({}, config.default_body || {}, params);
+      if (isEmpty(inputs, true)) {
+        throw new TypeError('Argument: params must not be empty');
       }
 
-      if (!(params instanceof Object)) {
-        throw new TypeError('Argument: [ params(s) ] Should Be An Object Literal');
-      }
-
-      if (!isEmpty(inputs, true)) {
-        const body = getClientBody(config, alphabetizeObjectKeys(inputs));
-        payload = alphabetizeObjectKeys(body);
-      } else {
-        throw new TypeError('Argument: [ params(s) ] Not Meant To Be Empty!');
-      }
+      // getClientBody returns JSON text; parse it before sorting so both the
+      // transmitted JSON and HMAC input use the same canonical object.
+      const body = getClientBody(config, alphabetizeObjectKeys(inputs));
+      payloadObject = alphabetizeObjectKeys(JSON.parse(body));
     }
 
-    if (payload === false) {
-      payload = '{}';
-    }
+    const payload = JSON.stringify(payloadObject);
+    const requestConfig = {
+      headers: {},
+      body: payload,
+    };
 
     if (config.authorization === 'SIGNATURE') {
-      customConfig.headers.Authorization = `Bearer ${generatePrivateKey(this.privateKey, JSON.parse(payload))}`;
+      if (typeof this.privateKey !== 'string' || this.privateKey.length === 0) {
+        throw new Error('A non-empty OPay private key is required for signature-authenticated requests');
+      }
+      requestConfig.headers.Authorization =
+        `Bearer ${generatePrivateKey(this.privateKey, payloadObject)}`;
     }
 
-    customConfig.body = payload;
-    return this.httpClient[config.method](config.path, customConfig);
+    return this.httpClient[config.method](config.path, requestConfig);
   };
 };
 
@@ -64,21 +62,29 @@ function OPayError(message) {
   this.name = 'OPayError';
   this.message = message || '';
 }
-
 OPayError.prototype = Error.prototype;
 
 class OPay {
   constructor(publicKey, privateKey, merchantID, appEnv = 'development') {
-    const environment = /^(?:development|local|dev)$/;
-    this.privateKey = privateKey;
+    const environment = /^(?:development|local|dev)$/i;
+    if (!publicKey || !merchantID) {
+      throw new TypeError('OPay public key and merchant ID are required');
+    }
+    if (!['development', 'local', 'dev', 'sandbox', 'production', 'live'].includes(String(appEnv).toLowerCase())) {
+      throw new TypeError('Unknown OPay environment. Use development/sandbox or production/live explicitly.');
+    }
 
+    this.privateKey = privateKey;
+    this.merchantID = merchantID;
+    this.appEnv = String(appEnv).toLowerCase();
     this.base_url = {
-      sandbox: 'http://sandbox-cashierapi.opayweb.com/api/v3/',
+      sandbox: 'https://sandbox-cashierapi.opayweb.com/api/v3/',
       production: 'https://cashierapi.opayweb.com/api/v3/',
     };
 
+    const isSandbox = environment.test(appEnv) || String(appEnv).toLowerCase() === 'sandbox';
     this.httpClientOptions = {
-      prefixUrl: environment.test(appEnv) ? this.base_url.sandbox : this.base_url.production,
+      prefixUrl: isSandbox ? this.base_url.sandbox : this.base_url.production,
       headers: {
         'Cache-Control': 'no-cache',
         'Content-Type': 'application/json',
@@ -86,23 +92,21 @@ class OPay {
         Authorization: `Bearer ${publicKey}`,
         MerchantID: merchantID,
       },
-      mutableDefaults: true,
       hooks: {
         onError: [
           (error) => {
-            const { response } = error;
-            if (response && response.body) {
+            const responseBody = error.response && error.response.body;
+            if (responseBody) {
               error.name = 'OPayError';
-              error.message = `${response.body.code}: ${response.body.message} (${error.statusCode})`;
+              error.message = `${responseBody.code}: ${responseBody.message} (${error.response.statusCode})`;
             }
             return error;
           },
         ],
         afterResponse: [
           (response) => {
-            if (response.body.code !== '00000') {
-              let message = `${response.body.code}: ${response.body.message}`;
-              throw new OPayError(message);
+            if (response.body && response.body.code !== '00000') {
+              throw new OPayError(`${response.body.code}: ${response.body.message}`);
             }
             return response;
           },
@@ -114,15 +118,23 @@ class OPay {
     this.httpClient = got.extend(this.httpClientOptions);
   }
 
+  /** Prepare and sign a wallet-transfer request without sending it. */
+  prepareWalletTransfer(params) {
+    return prepareWalletTransferRequest({
+      privateKey: this.privateKey,
+      merchantID: this.merchantID,
+      baseUrl: this.httpClientOptions.prefixUrl,
+      params,
+    });
+  }
+
   mergeClientOptions(options) {
     this.httpClient = this.httpClient.extend(options);
   }
 }
 
-for (let endpoint in endpoints) {
-  if (endpoints.hasOwnProperty(endpoint)) {
-    OPay.prototype[endpoint] = createApiFunction(endpoints[endpoint]);
-  }
+for (const endpoint of Object.keys(endpoints)) {
+  OPay.prototype[endpoint] = createApiFunction(endpoints[endpoint]);
 }
 
 module.exports = OPay;
