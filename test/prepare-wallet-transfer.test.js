@@ -86,3 +86,46 @@ test('refuses to prepare a signed request without a private key', () => {
   const client = new OPay('public-test-key', '', 'merchant-test-id', 'production');
   assert.throws(() => client.prepareWalletTransfer(validTransfer()), /private key is required/);
 });
+
+
+test('maps development and sandbox aliases to the HTTPS sandbox host', () => {
+  for (const environment of ['development', 'sandbox', 'dev', 'local', 'Sandbox']) {
+    const client = new OPay('public-test-key', 'local-test-secret', 'merchant-test-id', environment);
+    assert.equal(
+      client.httpClientOptions.prefixUrl,
+      'https://sandbox-cashierapi.opayweb.com/api/v3/',
+      environment
+    );
+    assert.equal(client.httpClientOptions.prefixUrl.startsWith('https://'), true);
+  }
+});
+
+test('maps production and live aliases to the HTTPS production host', () => {
+  for (const environment of ['production', 'live']) {
+    const client = new OPay('public-test-key', 'local-test-secret', 'merchant-test-id', environment);
+    assert.equal(
+      client.httpClientOptions.prefixUrl,
+      'https://cashierapi.opayweb.com/api/v3/',
+      environment
+    );
+    assert.equal(client.httpClientOptions.prefixUrl.startsWith('https://'), true);
+  }
+});
+
+test('rejects unknown environment names instead of silently selecting production', () => {
+  assert.throws(
+    () => new OPay('public-test-key', 'local-test-secret', 'merchant-test-id', 'staging'),
+    /Unknown OPay environment/
+  );
+});
+
+test('requires a public key and merchant ID before creating an API client', () => {
+  assert.throws(
+    () => new OPay('', 'local-test-secret', 'merchant-test-id', 'sandbox'),
+    /public key and merchant ID are required/
+  );
+  assert.throws(
+    () => new OPay('public-test-key', 'local-test-secret', '', 'sandbox'),
+    /public key and merchant ID are required/
+  );
+});
