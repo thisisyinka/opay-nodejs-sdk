@@ -39,7 +39,7 @@ const prepareWalletTransfer = ({ privateKey, merchantID, baseUrl, params }) => {
   }
 
   const amount = requiredString(params.amount, 'amount');
-  if (!/^\\d+$/.test(amount) || !/[1-9]/.test(amount)) {
+  if (!/^\d+$/.test(amount) || !/[1-9]/.test(amount)) {
     throw new TypeError('Param: amount must be a positive integer string in the API amount unit');
   }
 
@@ -70,7 +70,7 @@ const prepareWalletTransfer = ({ privateKey, merchantID, baseUrl, params }) => {
   });
   const body = JSON.stringify(payloadObject);
   const signature = generatePrivateKey(privateKey, payloadObject);
-  const url = `${urlBase.replace(/\\/+$/, '')}/transfer/toWallet`;
+  const url = `${urlBase.replace(/\/+$/, '')}/transfer/toWallet`;
   const headers = Object.freeze({
     'Content-Type': 'application/json',
     Accept: 'application/json',
